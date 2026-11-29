@@ -62,6 +62,9 @@
                 {
                     foreach (var link in Model.Info.Links)
                     {
+                        if (link.Url == null || link.Name == null)
+                            continue;
+
                         <a href="@link.Url">@link.Name</a>
                         <br/>
                     }
