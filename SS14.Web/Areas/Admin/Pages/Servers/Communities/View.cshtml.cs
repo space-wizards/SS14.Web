@@ -11,6 +11,7 @@ using SS14.Web.Data;
 
 namespace SS14.Web.Areas.Admin.Pages.Servers.Communities;
 
+[ValidateAntiForgeryToken]
 public sealed class View : PageModel
 {
     private readonly HubDbContext _dbContext;

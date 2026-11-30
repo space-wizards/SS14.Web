@@ -36,7 +36,7 @@ public sealed class TrackedCommunity
     public bool IsBanned { get; set; }
 
     /// <summary>
-    /// This community is except from only advertising a limited amount of servers from one IP address
+    /// This community is exempt from only advertising a limited amount of servers from one IP address
     /// </summary>
     public bool IsExemptFromMaxAdvertisements { get; set; }
 
