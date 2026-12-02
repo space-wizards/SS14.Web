@@ -75,6 +75,10 @@ public class ServerListController : ControllerBase
         var options = _options.Value;
 
         var senderIp = HttpContext.Connection.RemoteIpAddress;
+        // Normalize IPv4-mapped IPv6 (::ffff:a.b.c.d) so one host can't appear as two different addresses.
+        if (senderIp is { IsIPv4MappedToIPv6: true })
+            senderIp = senderIp.MapToIPv4();
+
         if (senderIp != null)
         {
             // Check IP ban for request sender (NOT advertised address yet).
@@ -127,8 +131,11 @@ public class ServerListController : ControllerBase
         if (senderIp != null)
         {
             // Check the current number of advertised servers from this IP.
+            // IPv6 hosts typically control a whole /64, so count the entire prefix as "one IP"
+            // rather than the exact address, otherwise the limit is trivially bypassed.
+            var limitNetwork = GetLimitNetwork(senderIp);
             var count = await _dbContext.AdvertisedServer
-                .Where(s => s.AdvertiserAddress == senderIp)
+                .Where(s => EF.Functions.ContainedByOrEqual(s.AdvertiserAddress!, limitNetwork))
                 .Where(s => s.Expires > DateTime.UtcNow)
                 .CountAsync();
 
@@ -286,6 +293,21 @@ public class ServerListController : ControllerBase
     {
         return await CommunityMatcher.CheckIP(_dbContext, address)
             .SingleOrDefaultAsync(b => b.TrackedCommunity.IsBanned);
+    }
+
+    /// <summary>
+    /// Network used to group advertisers for the per-IP server limit: the exact address for IPv4, the /64 for IPv6.
+    /// </summary>
+    private static (IPAddress Address, int Subnet) GetLimitNetwork(IPAddress address)
+    {
+        if (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6)
+            return (address, 32);
+
+        const int prefixBytes = 8; // /64
+        Span<byte> bytes = stackalloc byte[16];
+        address.TryWriteBytes(bytes, out _);
+        bytes[prefixBytes..].Clear();
+        return (new IPAddress(bytes), prefixBytes * 8);
     }
 
     private async Task<bool> CheckExemptFromMaxAdvertisements(Uri advertisementUri)
