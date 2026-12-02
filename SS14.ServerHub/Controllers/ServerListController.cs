@@ -76,8 +76,8 @@ public class ServerListController : ControllerBase
 
         var senderIp = HttpContext.Connection.RemoteIpAddress;
         // Normalize IPv4-mapped IPv6 (::ffff:a.b.c.d) so one host can't appear as two different addresses.
-        if (senderIp is { IsIPv4MappedToIPv6: true })
-            senderIp = senderIp.MapToIPv4();
+        if (senderIp != null)
+            senderIp = NormalizeIp(senderIp);
 
         if (senderIp != null)
         {
@@ -139,7 +139,9 @@ public class ServerListController : ControllerBase
                 .Where(s => s.Expires > DateTime.UtcNow)
                 .CountAsync();
 
-            var isServerRenewingAdvertisement = addressEntity != null && addressEntity.Expires > DateTime.UtcNow;
+            var isServerRenewingAdvertisement = addressEntity is { AdvertiserAddress: { } existingIp }
+                                                && addressEntity.Expires > DateTime.UtcNow
+                                                && GetLimitNetwork(NormalizeIp(existingIp)) == limitNetwork;
 
             if (!isServerRenewingAdvertisement
                 && count >= HubOptions.MaxServersPerIp
@@ -293,6 +295,11 @@ public class ServerListController : ControllerBase
     {
         return await CommunityMatcher.CheckIP(_dbContext, address)
             .SingleOrDefaultAsync(b => b.TrackedCommunity.IsBanned);
+    }
+
+    private static IPAddress NormalizeIp(IPAddress address)
+    {
+        return address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
     }
 
     /// <summary>
