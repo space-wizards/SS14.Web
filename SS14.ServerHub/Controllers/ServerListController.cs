@@ -143,7 +143,7 @@ public class ServerListController : ControllerBase
 
             if (!isServerRenewingAdvertisement
                 && count >= HubOptions.MaxServersPerIp
-                && !await CheckExemptFromMaxAdvertisements(parsedAddress))
+                && !await CheckExemptFromMaxAdvertisements(senderIp))
             {
                 return Unauthorized($"You cannot advertise more than {HubOptions.MaxServersPerIp} servers from one IP address, please contact us if you require an increase.");
             }
@@ -310,13 +310,10 @@ public class ServerListController : ControllerBase
         return (new IPAddress(bytes), prefixBytes * 8);
     }
 
-    private async Task<bool> CheckExemptFromMaxAdvertisements(Uri advertisementUri)
+    private async Task<bool> CheckExemptFromMaxAdvertisements(IPAddress senderIp)
     {
-        var matched = new List<TrackedCommunity>();
-
-        await CommunityMatcher.MatchCommunities(_dbContext, advertisementUri, matched, CancellationToken.None);
-
-        return matched.FirstOrDefault(x => x.IsExemptFromMaxAdvertisements) != null;
+        return await CommunityMatcher.CheckIP(_dbContext, senderIp)
+            .AnyAsync(a => a.TrackedCommunity.IsExemptFromMaxAdvertisements);
     }
 
     private static string[] InferTags(byte[] statusDataJson)
