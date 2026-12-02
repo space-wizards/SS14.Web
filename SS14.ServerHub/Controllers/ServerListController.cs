@@ -53,7 +53,7 @@ public class ServerListController : ControllerBase
 
         return dbInfos;
     }
-    
+
     [EnableCors(CorsPolicies.PolicyHubPublic)]
     [HttpGet("info")]
     public async Task<IActionResult> GetServerInfo(string url)
@@ -65,7 +65,7 @@ public class ServerListController : ControllerBase
 
         if (dbInfo == null)
             return NotFound();
-        
+
         return Ok((RawJson?) dbInfo.InfoData);
     }
 
@@ -75,6 +75,10 @@ public class ServerListController : ControllerBase
         var options = _options.Value;
 
         var senderIp = HttpContext.Connection.RemoteIpAddress;
+        // Normalize IPv4-mapped IPv6 (::ffff:a.b.c.d) so one host can't appear as two different addresses.
+        if (senderIp != null)
+            senderIp = NormalizeIp(senderIp);
+
         if (senderIp != null)
         {
             // Check IP ban for request sender (NOT advertised address yet).
@@ -124,6 +128,29 @@ public class ServerListController : ControllerBase
         var addressEntity =
             await _dbContext.AdvertisedServer.SingleOrDefaultAsync(a => a.Address == advertise.Address);
 
+        if (senderIp != null)
+        {
+            // Check the current number of advertised servers from this IP.
+            // IPv6 hosts typically control a whole /64, so count the entire prefix as "one IP"
+            // rather than the exact address, otherwise the limit is trivially bypassed.
+            var limitNetwork = GetLimitNetwork(senderIp);
+            var count = await _dbContext.AdvertisedServer
+                .Where(s => EF.Functions.ContainedByOrEqual(s.AdvertiserAddress!, limitNetwork))
+                .Where(s => s.Expires > DateTime.UtcNow)
+                .CountAsync();
+
+            var isServerRenewingAdvertisement = addressEntity is { AdvertiserAddress: { } existingIp }
+                                                && addressEntity.Expires > DateTime.UtcNow
+                                                && GetLimitNetwork(NormalizeIp(existingIp)) == limitNetwork;
+
+            if (!isServerRenewingAdvertisement
+                && count >= HubOptions.MaxServersPerIp
+                && !await CheckExemptFromMaxAdvertisements(senderIp))
+            {
+                return Unauthorized($"You cannot advertise more than {HubOptions.MaxServersPerIp} servers from one IP address, please contact us if you require an increase.");
+            }
+        }
+
         var timeNow = DateTime.UtcNow;
         var newExpireTime = timeNow + TimeSpan.FromMinutes(options.AdvertisementExpireMinutes);
         if (addressEntity == null)
@@ -149,7 +176,7 @@ public class ServerListController : ControllerBase
             StatusData = statusJson,
             InferredTags = inferredTags
         });
-        
+
         await _dbContext.SaveChangesAsync();
         return NoContent();
     }
@@ -176,11 +203,11 @@ public class ServerListController : ControllerBase
             {
                 return (UnprocessableEntity($"/status response data was too large (max: {maxStatusSize} KiB)"), null, null);
             }
-            
+
             var statusData = JsonSerializer.Deserialize<ServerStatus>(statusResponse);
             if (statusData == null)
                 throw new InvalidDataException("Status cannot be null");
-            
+
             if (string.IsNullOrWhiteSpace(statusData.Name))
                 return (UnprocessableEntity("Server name cannot be empty"), null, null);
 
@@ -268,6 +295,32 @@ public class ServerListController : ControllerBase
     {
         return await CommunityMatcher.CheckIP(_dbContext, address)
             .SingleOrDefaultAsync(b => b.TrackedCommunity.IsBanned);
+    }
+
+    private static IPAddress NormalizeIp(IPAddress address)
+    {
+        return address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+    }
+
+    /// <summary>
+    /// Network used to group advertisers for the per-IP server limit: the exact address for IPv4, the /64 for IPv6.
+    /// </summary>
+    private static (IPAddress Address, int Subnet) GetLimitNetwork(IPAddress address)
+    {
+        if (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6)
+            return (address, 32);
+
+        const int prefixBytes = 8; // /64
+        Span<byte> bytes = stackalloc byte[16];
+        address.TryWriteBytes(bytes, out _);
+        bytes[prefixBytes..].Clear();
+        return (new IPAddress(bytes), prefixBytes * 8);
+    }
+
+    private async Task<bool> CheckExemptFromMaxAdvertisements(IPAddress senderIp)
+    {
+        return await CommunityMatcher.CheckIP(_dbContext, senderIp)
+            .AnyAsync(a => a.TrackedCommunity.IsExemptFromMaxAdvertisements);
     }
 
     private static string[] InferTags(byte[] statusDataJson)
