@@ -79,6 +79,12 @@ public enum HubAuditType
     /// </summary>
     [AuditEntryType(typeof(HubAuditCommunityDeleted))]
     CommunityDeleted = 5,
+
+    /// <summary>
+    /// The "exempt from max advertisements" status of a tracked community was changed by an admin.
+    /// </summary>
+    [AuditEntryType(typeof(HubAuditCommunityChangedExemptFromMaxAdvertisements))]
+    CommunityChangedExemptFromMaxAdvertisements = 6,
     
     // 101-200: community address management
     
@@ -198,6 +204,7 @@ public sealed record HubAuditCommunityCreated(HubAuditCommunity Community) : Hub
 public sealed record HubAuditCommunityChangedName(HubAuditCommunity Community, string OldName, string NewName) : HubAuditEntry;
 // We really storing a "before" and "after" for a binary property.
 public sealed record HubAuditCommunityChangedBanned(HubAuditCommunity Community, bool OldBanned, bool NewBanned) : HubAuditEntry;
+public sealed record HubAuditCommunityChangedExemptFromMaxAdvertisements(HubAuditCommunity Community, bool OldExempt, bool NewExempt) : HubAuditEntry;
 public sealed record HubAuditCommunityChangedNotes(HubAuditCommunity Community, string OldNotes, string NewNotes) : HubAuditEntry;
 public sealed record HubAuditCommunityDeleted(HubAuditCommunity Community) : HubAuditEntry;
 public sealed record HubAuditCommunityAddressAdd(HubAuditCommunity Community, HubAuditCommunityAddress Address) : HubAuditEntry;

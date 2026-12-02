@@ -43,6 +43,11 @@
         await Community(comChangeBanned.Community);
         @:from @comChangeBanned.OldBanned to @comChangeBanned.NewBanned
         break;
+    case HubAuditCommunityChangedExemptFromMaxAdvertisements comChangeExempt:
+        @:<b>Changed exempt from max advertisements</b> on
+        await Community(comChangeExempt.Community);
+        @:from @comChangeExempt.OldExempt to @comChangeExempt.NewExempt
+        break;
     case HubAuditCommunityChangedName comChangeName:
         @:<b>Changed name</b> on 
         await Community(comChangeName.Community);

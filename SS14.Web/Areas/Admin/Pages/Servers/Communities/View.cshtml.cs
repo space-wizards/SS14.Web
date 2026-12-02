@@ -113,7 +113,7 @@ public sealed class View : PageModel
 
         if (Community.IsExemptFromMaxAdvertisements != Input.IsExemptFromMaxAdvertisements)
         {
-            _hubAuditLog.Log(User, new HubAuditCommunityChangedBanned(Community, Community.IsExemptFromMaxAdvertisements, Input.IsExemptFromMaxAdvertisements));
+            _hubAuditLog.Log(User, new HubAuditCommunityChangedExemptFromMaxAdvertisements(Community, Community.IsExemptFromMaxAdvertisements,Input.IsExemptFromMaxAdvertisements));
             Community.IsExemptFromMaxAdvertisements = Input.IsExemptFromMaxAdvertisements;
             anyChange = true;
         }
