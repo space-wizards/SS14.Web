@@ -196,7 +196,6 @@ public class SessionApiController : ControllerBase
     public sealed record HasJoinedConnectionData(
         string[] Hwids,
         float Trust,
-        // Omitted from JSON when null
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         AttestedDeviceData? AttestedDevice);
 
