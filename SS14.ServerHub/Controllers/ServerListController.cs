@@ -141,7 +141,7 @@ public class ServerListController : ControllerBase
 
             var isServerRenewingAdvertisement = addressEntity is { AdvertiserAddress: { } existingIp }
                                                 && addressEntity.Expires > DateTime.UtcNow
-                                                && GetLimitNetwork(NormalizeIp(existingIp)) == limitNetwork;
+                                                && GetLimitNetwork(NormalizeIp(existingIp)).Equals(limitNetwork);
 
             if (!isServerRenewingAdvertisement
                 && count >= HubOptions.MaxServersPerIp
