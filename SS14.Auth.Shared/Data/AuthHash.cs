@@ -17,6 +17,17 @@ public class AuthHash
     public long? HwidId { get; set; }
     [CanBeNull] public Hwid Hwid { get; set; }
 
+    /// <summary>
+    /// The attested device ID of the login session used for the connection attempt, if it was attested.
+    /// Copied at join time, like <see cref="Hwid"/>.
+    /// </summary>
+    [CanBeNull] public byte[] AttestedDeviceId { get; set; }
+
+    /// <summary>
+    /// When the attestation for <see cref="AttestedDeviceId"/> happened. Set if and only if that is.
+    /// </summary>
+    public DateTimeOffset? AttestedAt { get; set; }
+
     public DateTimeOffset Expires { get; set; }
 
     [Required]

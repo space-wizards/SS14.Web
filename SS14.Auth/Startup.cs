@@ -3,12 +3,14 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Prometheus;
 using Quartz;
 using SS14.Auth.Jobs;
 using SS14.Auth.Services;
 using SS14.Auth.Shared;
+using SS14.Auth.Shared.Attestation;
 using SS14.Auth.Shared.Auth;
 using SS14.WebEverythingShared;
 
@@ -40,7 +42,10 @@ public class Startup
             .AddScheme<SS14AuthOptions, SS14AuthHandler>("SS14Auth", _ => {});
 
         services.AddHostedService<EnsureRolesService>();
-        
+
+        // Device attestation results passed on to game servers in hasJoined.
+        services.TryAddScoped<IDeviceAttestationProvider, NoDeviceAttestationProvider>();
+
         StartupHelpers.AddShared(services, Configuration);
 
         services.AddQuartz(q =>
@@ -86,7 +91,7 @@ public class Startup
         app.UseRouting();
 
         app.UseHttpMetrics();
-        
+
         app.UseAuthorization();
 
         app.UseEndpoints(endpoints =>

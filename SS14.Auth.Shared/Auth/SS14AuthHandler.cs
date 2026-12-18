@@ -15,6 +15,11 @@ namespace SS14.Auth.Shared.Auth;
 [UsedImplicitly]
 public sealed class SS14AuthHandler : AuthenticationHandler<SS14AuthOptions>
 {
+    /// <summary>
+    /// Key in <c>HttpContext.Items</c> holding the <see cref="SessionToken"/> the request authenticated with.
+    /// </summary>
+    public const string SessionTokenItemKey = "SS14Auth.SessionToken";
+
     private readonly SessionManager _sessionManager;
     private readonly SignInManager<SpaceUser> _signInManager;
 
@@ -56,6 +61,9 @@ public sealed class SS14AuthHandler : AuthenticationHandler<SS14AuthOptions>
         {
             return AuthenticateResult.Fail("Invalid token");
         }
+
+        // So endpoints can tell which login session is used, not just which user.
+        Context.Items[SessionTokenItemKey] = token;
 
         var principal = await _signInManager.CreateUserPrincipalAsync(user);
         var ticket = new AuthenticationTicket(principal, Scheme.Name);
