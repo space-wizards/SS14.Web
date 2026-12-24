@@ -84,6 +84,13 @@ public class ApplicationDbContext : IdentityDbContext<SpaceUser, SpaceRole, Guid
             .HasDefaultValue(DateTime.UtcNow);
 
 
+        builder.Entity<FeedItem>()
+            .HasIndex(i => new { i.Feed, i.Time });
+
+        builder.Entity<EngineVersionState>()
+            .Property(s => s.Id)
+            .ValueGeneratedNever();
+
         var cfgStoreOptions = new ConfigurationStoreOptions
         {
             IdentityResource = new TableConfiguration("IdentityResources", "IS4"),
@@ -131,6 +138,10 @@ public class ApplicationDbContext : IdentityDbContext<SpaceUser, SpaceRole, Guid
     public DbSet<HwidUser> HwidUsers { get; set; }
 
     public DbSet<DeletedUser> DeletedUserIds { get; set; }
+
+    public DbSet<EngineVersion> EngineVersions { get; set; }
+    public DbSet<EngineVersionState> EngineVersionStates { get; set; }
+    public DbSet<FeedItem> FeedItems { get; set; }
 
     // IS4 configuration.
     public DbSet<Client> Clients { get; set; }

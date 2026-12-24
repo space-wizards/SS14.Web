@@ -1100,6 +1100,74 @@ namespace SS14.Auth.Shared.Data.Migrations
                     b.ToTable("DeletedUserIds");
                 });
 
+            modelBuilder.Entity("SS14.Auth.Shared.Data.EngineVersion", b =>
+                {
+                    b.Property<string>("Version")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Comment")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Replacement")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Revoked")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Version");
+
+                    b.ToTable("EngineVersions");
+                });
+
+            modelBuilder.Entity("SS14.Auth.Shared.Data.EngineVersionState", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("Checked")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("Updated")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("EngineVersionStates");
+                });
+
+            modelBuilder.Entity("SS14.Auth.Shared.Data.FeedItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Feed")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Time")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Feed", "Time");
+
+                    b.ToTable("FeedItems");
+                });
+
             modelBuilder.Entity("SS14.Auth.Shared.Data.Hwid", b =>
                 {
                     b.Property<long>("Id")
