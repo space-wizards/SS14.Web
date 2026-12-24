@@ -26,3 +26,12 @@ AllowedHosts: "*"
 WebBaseUrl: "https://localhost:5001/"
 
 IsPrimary: true
+
+# Signed list of secure and revoked engine versions, served on /api/engine/versions.
+# Revocations are also available as an RSS feed on /api/engine/revocations.rss.
+# Set SigningKeyPath (ECDSA P-256 private key, PEM) and RefreshToken in appsettings.Secret.yml.
+# Create a key with: openssl ecparam -name prime256v1 -genkey -noout -out engine-versions.pem
+EngineVersions:
+  ManifestUrl: "https://robust-builds.fallback.cdn.spacestation14.com/manifest.json"
+  PublicUrl: "https://auth.spacestation14.com/api/engine/versions"
+  PublicFeedUrl: "https://auth.spacestation14.com/api/engine/revocations.rss"

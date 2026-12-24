@@ -1,3 +1,4 @@
+using System;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Prometheus;
 using Quartz;
+using SS14.Auth.EngineVersions;
 using SS14.Auth.Jobs;
 using SS14.Auth.Services;
 using SS14.Auth.Shared;
@@ -43,6 +45,16 @@ public class Startup
         
         StartupHelpers.AddShared(services, Configuration);
 
+        services.Configure<EngineVersionOptions>(Configuration.GetSection(EngineVersionOptions.Position));
+        services.AddSingleton<EngineVersionCache>();
+        services.AddHostedService(p => p.GetRequiredService<EngineVersionCache>());
+        services.AddHttpClient<EngineManifestUpdater>(client =>
+        {
+            client.DefaultRequestHeaders.Add("User-Agent", "SS14.Auth");
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.MaxResponseContentBufferSize = 32 * 1024 * 1024;
+        });
+
         services.AddQuartz(q =>
         {
             if (Configuration.GetValue<bool>("IsPrimary"))
@@ -60,6 +72,11 @@ public class Startup
                 q.ScheduleJob<CleanOldAccountLogsJob>(trigger => trigger.WithSimpleSchedule(schedule =>
                 {
                     schedule.RepeatForever().WithIntervalInHours(24);
+                }));
+
+                q.ScheduleJob<UpdateEngineVersionsJob>(trigger => trigger.WithSimpleSchedule(schedule =>
+                {
+                    schedule.RepeatForever().WithIntervalInHours(1);
                 }));
 
                 q.ScheduleJob<DeleteUnconfirmedAccounts>(trigger => trigger.WithSimpleSchedule(schedule =>

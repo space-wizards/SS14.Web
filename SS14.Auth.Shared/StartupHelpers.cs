@@ -14,6 +14,7 @@ using Serilog.Sinks.Loki.Labels;
 using SS14.Auth.Shared.Config;
 using SS14.Auth.Shared.Data;
 using SS14.Auth.Shared.Emails;
+using SS14.Auth.Shared.EngineVersions;
 using SS14.Auth.Shared.MutexDb;
 using SS14.Auth.Shared.Sessions;
 
@@ -79,6 +80,7 @@ public static class StartupHelpers
 
         services.AddScoped<SessionManager>();
         services.AddScoped<PatreonDataManager>();
+        services.AddScoped<EngineVersionManager>();
 
         services.AddTransient(_ => RandomNumberGenerator.Create());
 

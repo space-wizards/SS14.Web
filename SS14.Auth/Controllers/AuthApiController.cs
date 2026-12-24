@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Internal;
+using SS14.Auth.EngineVersions;
 using SS14.Auth.Shared;
 using SS14.Auth.Shared.Data;
 using SS14.Auth.Shared.Emails;
@@ -46,6 +47,7 @@ public class AuthApiController : ControllerBase
     }
 
     [HttpPost("authenticate")]
+    [EngineSecurityHeader]
     public async Task<IActionResult> Authenticate(AuthenticateRequest request)
     {
         // Password may never be null, and only either username OR userID can be used for login, not both.
@@ -232,6 +234,7 @@ public class AuthApiController : ControllerBase
     }
 
     [HttpPost("refresh")]
+    [EngineSecurityHeader]
     public async Task<IActionResult> Refresh(RefreshRequest request)
     {
         if (!SessionToken.TryFromBase64(request.Token, out var token))
