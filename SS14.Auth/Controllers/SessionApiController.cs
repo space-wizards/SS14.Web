@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +10,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Internal;
 using Microsoft.IdentityModel.Tokens;
 using SS14.Auth.Responses;
+using SS14.Auth.Shared.Attestation;
+using SS14.Auth.Shared.Auth;
 using SS14.Auth.Shared.Data;
+using SS14.Auth.Shared.Sessions;
 
 namespace SS14.Auth.Controllers;
 
@@ -25,19 +29,22 @@ public class SessionApiController : ControllerBase
     private readonly ApplicationDbContext _dbContext;
     private readonly PatreonDataManager _patreonDataManager;
     private readonly ISystemClock _clock;
+    private readonly IDeviceAttestationProvider _attestation;
 
     public SessionApiController(
         IConfiguration configuration,
         SpaceUserManager userManager,
         ApplicationDbContext dbContext,
         ISystemClock clock,
-        PatreonDataManager patreonDataManager)
+        PatreonDataManager patreonDataManager,
+        IDeviceAttestationProvider attestation)
     {
         _configuration = configuration;
         _userManager = userManager;
         _dbContext = dbContext;
         _clock = clock;
         _patreonDataManager = patreonDataManager;
+        _attestation = attestation;
     }
 
     [Authorize(AuthenticationSchemes = "SS14Auth")]
@@ -59,11 +66,18 @@ public class SessionApiController : ControllerBase
         // Get the HWID here, then give it to the server later on hasJoined.
         var hwidHit = await GetOrAddHwid(user, request.Hwid);
 
+        // Same for the device attestation of the session the client joins with, if it has one.
+        AttestedDevice? attested = null;
+        if (HttpContext.Items[SS14AuthHandler.SessionTokenItemKey] is SessionToken session)
+            attested = await _attestation.GetAttestedDevice(user, session);
+
         user.AuthHashes.Add(new AuthHash
         {
             Expires = _clock.UtcNow + JoinTimeout,
             Hash = hash,
             Hwid = hwidHit,
+            AttestedDeviceId = attested?.Id,
+            AttestedAt = attested?.AttestedAt,
         });
 
         await _dbContext.SaveChangesAsync();
@@ -95,10 +109,14 @@ public class SessionApiController : ControllerBase
 
         var hwidString = authHash.Hwid?.Value is { } hwid ? Convert.ToBase64String(hwid) : null;
 
+        AttestedDeviceData? attestedDevice = null;
+        if (authHash is { AttestedDeviceId: { } deviceId, AttestedAt: { } attestedAt })
+            attestedDevice = new AttestedDeviceData(Convert.ToBase64String(deviceId), attestedAt);
+
         var resp = new HasJoinedResponse(
             true,
             userResponse,
-            new HasJoinedConnectionData(hwidString == null ? [] : [hwidString], 0.5f));
+            new HasJoinedConnectionData(hwidString == null ? [] : [hwidString], 0.5f, attestedDevice));
 
         _dbContext.AuthHashes.Remove(authHash);
 
@@ -175,5 +193,13 @@ public class SessionApiController : ControllerBase
         QueryUserResponse? UserData,
         HasJoinedConnectionData? ConnectionData);
 
-    public sealed record HasJoinedConnectionData(string[] Hwids, float Trust);
+    public sealed record HasJoinedConnectionData(
+        string[] Hwids,
+        float Trust,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        AttestedDeviceData? AttestedDevice);
+
+    /// <param name="Id">Base64 attested device ID.</param>
+    /// <param name="AttestedAt">When the device was attested.</param>
+    public sealed record AttestedDeviceData(string Id, DateTimeOffset AttestedAt);
 }
